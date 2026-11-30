@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the fork's matching stable ARM64 cloudflared release for OpenWrt."""
+"""Stage the official stable ARM64 cloudflared release for OpenWrt."""
 
 import hashlib
 import json
@@ -10,19 +10,16 @@ import subprocess
 import sys
 import tempfile
 
-REPOSITORY = "xiexiaopeng2002/cloudflared"
+REPOSITORY = "cloudflare/cloudflared"
 ASSET = "cloudflared-linux-arm64"
 
 
-def select_release(fork, upstream):
-    for release in (fork, upstream):
-        if (release.get("draft") or release.get("prerelease")
-                or not re.fullmatch(r"\d{4}\.\d+\.\d+", release["tag_name"])):
-            raise ValueError("Expected a stable cloudflared release")
-    tag = fork["tag_name"]
-    if tag != upstream["tag_name"]:
-        raise ValueError(f"Fork release {tag} does not match upstream {upstream['tag_name']}")
-    assets = [asset for asset in fork["assets"] if asset["name"] == ASSET]
+def select_release(release):
+    tag = release["tag_name"]
+    if (release.get("draft") or release.get("prerelease")
+            or not re.fullmatch(r"\d{4}\.\d+\.\d+", tag)):
+        raise ValueError("Expected a stable cloudflared release")
+    assets = [asset for asset in release["assets"] if asset["name"] == ASSET]
     if len(assets) != 1:
         raise ValueError("Expected exactly one ARM64 release asset")
     asset = assets[0]
@@ -50,10 +47,9 @@ def verify_binary(data, asset):
 
 
 def prepare(root):
-    def release(repo):
-        return json.loads(subprocess.check_output(
-            ["gh", "api", f"repos/{repo}/releases/latest"], text=True))
-    tag, base, asset = select_release(release(REPOSITORY), release("cloudflare/cloudflared"))
+    release = json.loads(subprocess.check_output(
+        ["gh", "api", f"repos/{REPOSITORY}/releases/latest"], text=True))
+    tag, base, asset = select_release(release)
     package = root / "feeds/packages/net/cloudflared"
     for name in ("sample_config.yml", "cloudflared.config", "cloudflared.init"):
         if not (package / "files" / name).is_file():
@@ -72,7 +68,7 @@ def prepare(root):
         f"PKG_VERSION:={tag}\nPKG_HASH:={asset['digest'][7:]}\n"
         f"CLOUDFLARED_SOURCE_URL:={base}\nCLOUDFLARED_SOURCE_FILE:={ASSET}\n")
     (package / "Makefile").write_text(recipe)
-    print(f"==> cloudflared {tag}: fork ARM64 binary verified")
+    print(f"==> cloudflared {tag}: official ARM64 binary verified")
 
 
 if __name__ == "__main__":

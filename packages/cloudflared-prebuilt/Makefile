@@ -33,6 +33,7 @@ define Build/Configure
 endef
 
 define Build/Compile
+	$(STRIP) $(PKG_BUILD_DIR)/cloudflared
 endef
 
 define Package/cloudflared/install

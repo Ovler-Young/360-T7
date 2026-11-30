@@ -15,13 +15,13 @@ class PrebuiltTests(unittest.TestCase):
         asset = dict(name=helper.ASSET, size=120, digest='sha256:' + 'a' * 64,
                      browser_download_url=f'https://github.com/{helper.REPOSITORY}/releases/download/2026.10.7/{helper.ASSET}')
         release = dict(tag_name='2026.10.7', assets=[asset])
-        self.assertEqual(helper.select_release(release, release)[0], '2026.10.7')
+        self.assertEqual(helper.select_release(release)[0], '2026.10.7')
         for changes in ({'tag_name': '2026.5.0'}, {'prerelease': True}, {'tag_name': '../bad'}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
-                helper.select_release(dict(release, **changes), release)
+                helper.select_release(dict(release, **changes))
         for changes in ({'size': 0}, {'digest': ''}, {'name': 'wrong'}, {'browser_download_url': 'https://example.com'}):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
-                helper.select_release(dict(release, assets=[dict(asset, **changes)]), release)
+                helper.select_release(dict(release, assets=[dict(asset, **changes)]))
 
     def test_binary(self):
         data = bytearray(120)
@@ -47,6 +47,7 @@ class PrebuiltTests(unittest.TestCase):
         recipe = (ROOT / 'packages/cloudflared-prebuilt/Makefile').read_text()
         self.assertIn('$(call BuildPackage,cloudflared)', recipe)
         self.assertNotIn('golang', recipe)
+        self.assertIn('$(STRIP) $(PKG_BUILD_DIR)/cloudflared', recipe)
         for path in ('/usr/bin/cloudflared', '/etc/config/cloudflared', '/etc/cloudflared/', '/etc/init.d/cloudflared'):
             self.assertIn(path, recipe)
         for name in ('sample_config.yml', 'cloudflared.config', 'cloudflared.init'):
