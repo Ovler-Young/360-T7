@@ -227,7 +227,7 @@ values = re.sub(r"^GO_DEFAULT_VERSION:=1\.(?:26|27)$",
                 "GO_DEFAULT_VERSION:=1.27", values, flags=re.M)
 for package in ("tailscale", "sing-box"):
     content = pathlib.Path(f"feeds/packages/net/{package}/Makefile").read_text()
-    if not re.search(r"^PKG_BUILD_DEPENDS[:+]?=.*(?<![\w/])golang/host(?:\s|$)", content, re.M):
+    if not re.search(r"^PKG_BUILD_DEPENDS[:+]?=.*(?<![\w/])golang(?:1\.27)?/host(?:\s|$)", content, re.M):
         sys.exit(f"{package} must use the default golang/host toolchain")
 (root / "golang1.27").mkdir(exist_ok=True)
 (root / "golang1.27/Makefile").write_text(recipe)

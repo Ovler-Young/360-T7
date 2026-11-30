@@ -82,3 +82,30 @@ class GoToolchainTests(unittest.TestCase):
                     self.assertEqual(values.read_text(), 'GO_DEFAULT_VERSION:=1.27\n')
                     self.assertEqual((golang / 'golang1.27/Makefile').read_text(), recipe.read_text())
                     self.assertEqual((golang / 'golang-version.mk').read_text(), helper.read_text())
+
+    def test_guard_accepts_only_default_go_toolchain_dependency(self):
+        cases = (
+            ('PKG_BUILD_DEPENDS:=golang/host\n', True),
+            ('PKG_BUILD_DEPENDS:=golang1.27/host\n', True),
+            ('PKG_BUILD_DEPENDS:=foo/host golang1.27/host\n', True),
+            ('PKG_BUILD_DEPENDS:=golang1.26/host\n', False),
+            ('PKG_BUILD_DEPENDS:=golang1.270/host\n', False),
+            ('PKG_BUILD_DEPENDS:=xgolang1.27/host\n', False),
+        )
+        for dependency, accepted in cases:
+            with self.subTest(dependency=dependency), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                golang = root / 'feeds/packages/lang/golang'
+                golang.mkdir(parents=True)
+                (golang / 'golang-values.mk').write_text('GO_DEFAULT_VERSION:=1.26\n')
+                for name in ('sing-box', 'tailscale'):
+                    package = root / f'feeds/packages/net/{name}'
+                    package.mkdir(parents=True)
+                    (package / 'Makefile').write_text(dependency)
+                recipe = root / 'recipe'
+                recipe.write_text('PKG_NAME:=golang1.27\nGO_VERSION_MAJOR_MINOR:=1.27\nGO_VERSION_PATCH:=3\nPKG_HASH:=' + 'a' * 64 + '\n')
+                helper = root / 'helper'
+                helper.write_text('include ../golang-values.mk\n  $(if $(PKG_HOST_ONLY),BUILDONLY:=1)\n')
+                result = subprocess.run([sys.executable, '-c', SCRIPT, str(recipe), str(helper)], cwd=root,
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, accepted, result.stderr)
