@@ -11,7 +11,7 @@
 # See /LICENSE for more information.
 #
 
-name: Build ImmortalWrt 25.12.2 360T7 (experimental)
+name: Build ImmortalWrt 25.12 360T7 (experimental)
 
 on:
   workflow_dispatch:
@@ -24,7 +24,9 @@ permissions:
   contents: read
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
-  REPO_BRANCH: v25.12.2
+  REPO_BRANCH: openwrt-25.12
+  # Pinned branch head: newer than tag v25.12.2, which misses later security fixes.
+  REPO_COMMIT: b1088b5661bf257b3e89f8537df906a67b8e7289
   FEEDS_CONF: feeds.conf.default
   CONFIG_FILE: 2512-360t7.config
   DIY_P1_SH: diy-part1.sh
@@ -61,6 +63,8 @@ jobs:
       run: |
         df -hT $PWD
         git clone $REPO_URL -b $REPO_BRANCH openwrt
+        git -C openwrt merge-base --is-ancestor "$REPO_COMMIT" "origin/$REPO_BRANCH"
+        git -C openwrt checkout --detach "$REPO_COMMIT"
         ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
 
     - name: Cache OpenWrt dl directory
@@ -219,8 +223,8 @@ jobs:
       run: |
         cd openwrt/bin/targets/mediatek/filogic
         shopt -s nullglob
-        images=(*-qihoo_360t7-squashfs-sysupgrade.itb)
-        test "${#images[@]}" -eq 1 || { echo 'Expected one official 360T7 FIT image' >&2; exit 1; }
+        images=(*-qihoo_360t7-squashfs-sysupgrade.bin)
+        test "${#images[@]}" -eq 1 || { echo 'Expected one stock-layout 360T7 sysupgrade image' >&2; exit 1; }
         image="${images[0]}"
         test -s "$image"
         artifact="$RUNNER_TEMP/public-firmware"
@@ -230,7 +234,7 @@ jobs:
         sha256sum --strict -c "$artifact/sha256sums"
         # Package the checksum-verified image before non-essential acceptance checks.
         # A missing/misnamed manifest must not discard an otherwise built image.
-        manifest="${image%-squashfs-sysupgrade.itb}.manifest"
+        manifest="${image%-squashfs-sysupgrade.bin}.manifest"
         if test -s "$manifest"; then
           # Never publish known forbidden/private packages, even for diagnosis.
           if grep -Ei '^(http-proxy-ipv6-pool|librespeed-cli-rust|adguardhome|default-settings-chn) ' "$manifest"; then

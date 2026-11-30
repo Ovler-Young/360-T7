@@ -27,7 +27,7 @@ Settings，Actions，General，右侧栏拉到最下面，	Workflow permissions�
 ----------------------------------------------------------------
 **各版本独立构建入口**：`build24.10-6.6-360t7.yml`（24.10）、`build24.10-6.6-base-360t7.yml`（24.10 Base）、`build25.12-360t7.yml`（25.12.x 实验版）。它们分别选择独立配置；25.12 只上传 CI artifact，不创建 Release。GitHub 的 `workflow_dispatch` 要求相应 workflow 文件先存在于默认分支；25.12 独立 workflow 合入默认分支前不能直接按新文件名手动触发。
 
-**360T7 25.12 实验镜像升级警告：不可从正在运行的 24.10 直接 sysupgrade，禁止强制升级。** 旧 24.10 使用 kernel/rootfs NAND 卷和旧引导程序；25.12 官方 FIT 镜像使用 fit UBI 卷，并采用不同的引导方式。不保留设置也不能解决这些差异。只有用户本人验证引导程序兼容性及恢复方案后，才可自行决定并执行刷写。
+**360T7 25.12 实验镜像升级警告：尚未在设备上验证，禁止强制升级（`-F`）。** 本仓库的 25.12 镜像保留原厂分区布局，适配现有的 hanwckf 引导程序（NMBM，UBI 卷 kernel/rootfs）：产物是 sysupgrade tar（`*-squashfs-sysupgrade.bin`），不是官方 FIT 布局（`.itb`、fit UBI 卷），不包含也不需要写入引导程序。从 24.10 升级时必须不保留设置（`sysupgrade -n`），刷写前先在路由器上用 `sysupgrade -T` 检查镜像，并准备好 U-Boot Web 恢复和 24.10 回退镜像。不要在这台设备上刷官方 ImmortalWrt 360T7 的 `.itb` 镜像（当前引导程序无法启动它）或官方引导程序。
 
 其他已确认兼容的固件跨版本更新时，不要保存设置。
 

@@ -10,8 +10,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/build25.12-360t7.yml"
-IMAGE = "20261102-25.12immortalwrt-mediatek-filogic-qihoo_360t7-squashfs-sysupgrade.itb"
-MANIFEST = IMAGE.removesuffix("-squashfs-sysupgrade.itb") + ".manifest"
+IMAGE = "20261102-25.12immortalwrt-mediatek-filogic-qihoo_360t7-squashfs-sysupgrade.bin"
+MANIFEST = IMAGE.removesuffix("-squashfs-sysupgrade.bin") + ".manifest"
 
 
 def step_script(name):
@@ -57,7 +57,7 @@ class FirmwareManifestTests(unittest.TestCase):
             root = Path(directory)
             target = root / "openwrt/bin/targets/mediatek/filogic"
             target.mkdir(parents=True)
-            data = b"test FIT image only, never flash"
+            data = b"test sysupgrade image only, never flash"
             (target / IMAGE).write_bytes(data)
             digest = hashlib.sha256(data).hexdigest() if checksum_valid else "0" * 64
             (target / "sha256sums").write_text(f"{digest}  {IMAGE}\n")

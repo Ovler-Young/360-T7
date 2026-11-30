@@ -23,6 +23,91 @@ esac\
 ' "$SMP_HOTPLUG"
 fi
 
+# Build the 360T7 for its stock bootloader layout instead of the upstream
+# OpenWrt U-Boot layout. The installed bootloader reads the flash through NMBM
+# and boots a FIT kernel from UBI volume "kernel"; it cannot boot a "fit"
+# volume. Like the Xiaomi AX3000T stock-layout image: NMBM in the kernel,
+# kernel/rootfs UBI volumes and a sysupgrade tar written by nand_do_upgrade.
+python3 - <<'PY_360T7_LAYOUT'
+import pathlib
+import sys
+
+def replace(path, old, new, count=1):
+    file = pathlib.Path(path)
+    text = file.read_text()
+    if text.count(old) != count:
+        sys.exit(f"Unexpected upstream 360T7 definition in {path}")
+    file.write_text(text.replace(old, new))
+
+replace("target/linux/mediatek/dts/mt7981b-qihoo-360t7.dts", """\
+/ {
+	compatible = "qihoo,360t7", "mediatek,mt7981";
+	model = "Qihoo 360T7";
+};
+""", """\
+/ {
+	compatible = "qihoo,360t7", "mediatek,mt7981";
+	model = "Qihoo 360T7";
+
+	chosen {
+		/delete-property/ bootargs-append;
+		/delete-property/ rootdisk;
+	};
+};
+
+&spi0 {
+	spi_nand@0 {
+		mediatek,nmbm;
+		mediatek,bmt-max-ratio = <1>;
+		mediatek,bmt-max-reserved-blocks = <64>;
+	};
+};
+""")
+replace("target/linux/mediatek/dts/mt7981b-qihoo-360t7.dts", """\
+	partition@580000 {
+		compatible = "linux,ubi";
+		reg = <0x580000 0x6c00000>;
+		label = "ubi";
+
+		volumes {
+			ubi_rootdisk: ubi-volume-fit {
+				volname = "fit";
+			};
+		};
+	};
+""", """\
+	partition@580000 {
+		label = "ubi";
+		reg = <0x580000 0x6c00000>;
+	};
+""")
+replace("target/linux/mediatek/image/filogic.mk", """\
+define Device/qihoo_360t7
+  DEVICE_MODEL := 360T7
+  DEVICE_DTS := mt7981b-qihoo-360t7
+  $(call Device/qihoo_360t7-common)
+  ARTIFACT/bl31-uboot.fip := mt7981-bl31-uboot qihoo_360t7
+  ARTIFACT/preloader.bin  := mt7981-bl2 spim-nand-ddr3-1866
+endef
+""", """\
+define Device/qihoo_360t7
+  DEVICE_VENDOR := Qihoo
+  DEVICE_MODEL := 360T7
+  DEVICE_DTS := mt7981b-qihoo-360t7
+  DEVICE_DTS_DIR := ../dts
+  BLOCKSIZE := 128k
+  PAGESIZE := 2048
+  DEVICE_PACKAGES := kmod-mt7915e kmod-mt7981-firmware mt7981-wo-firmware
+  IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
+endef
+""")
+# Drop the board from the FIT upgrade and check lists in both functions, so it
+# uses the generic NAND tar path.
+replace("target/linux/mediatek/filogic/base-files/lib/upgrade/platform.sh",
+        "\tqihoo,360t7|\\\n", "", count=2)
+print("==> 360T7: stock layout (NMBM, kernel/rootfs UBI volumes, sysupgrade tar)")
+PY_360T7_LAYOUT
+
 # Select official 25.12 Wi-Fi drivers and APK instead of the old MTK Wi-Fi driver.
 for pkg in kmod-mt_wifi mtk-smp mtkhqos_util opkg; do
   sed -i "/^CONFIG_PACKAGE_${pkg}=/d; /^# CONFIG_PACKAGE_${pkg} is not set/d" .config
