@@ -27,13 +27,6 @@ def archive(name, content=None):
 
 
 class PublicNetworkToolsTests(unittest.TestCase):
-    def test_only_safe_source_tags_selected(self):
-        version, tag = mod.wrtbwmon_tag([
-            {"name": "0.35"}, {"name": "0.37_ipv6"},
-            {"name": "0.37"}, {"name": "../evil"}, {"name": "0.36"}
-        ])
-        self.assertEqual((version, tag), ("0.37", "0.37_ipv6"))
-
     def test_tar_validation_rejects_mismatched_and_unsafe_paths(self):
         data = archive("ndisc6-1.0.9/configure")
         self.assertEqual(len(mod.verify_tar(data, "ndisc6-1.0.9", ("configure",))), 64)
@@ -47,7 +40,6 @@ class PublicNetworkToolsTests(unittest.TestCase):
         self.assertLess(script.index("scripts/prepare-network-tools.py"),
                         script.index("./scripts/feeds update -i packages"))
         self.assertTrue((ROOT / "packages/ndisc6/Makefile").exists())
-        self.assertTrue((ROOT / "packages/wrtbwmon/Makefile").exists())
 
     def test_ci_package_preflight_provides_openwrt_topdir(self):
         # A make -C child has no implicit TOPDIR; without it OpenWrt
@@ -58,7 +50,7 @@ class PublicNetworkToolsTests(unittest.TestCase):
     def test_package_install_commands_are_tab_indented(self):
         # DUMP=1 package scans cannot detect bad Make recipe indentation.
         # The actual compile expands BuildPackage and fails with "missing separator".
-        for name in ("ndisc6", "wrtbwmon"):
+        for name in ("ndisc6",):
             recipe = (ROOT / "packages" / name / "Makefile").read_text()
             blocks = re.findall(
                 r"^define Package/[^\n]+/install\n(.*?)^endef$",

@@ -243,7 +243,7 @@ if grep -qx 'CONFIG_PACKAGE_adguardhome-core=y' .config; then
 fi
 # 25.12 feeds no longer provide these explicitly selected legacy utilities.
 # Prepare upstream HTTPS source archives with build-time SHA-256 before reindexing.
-if grep -Eq '^CONFIG_PACKAGE_(ndisc6|rdisc6|rdnssd|traceroute6|wrtbwmon)=y$' .config; then
+if grep -Eq '^CONFIG_PACKAGE_(ndisc6|rdisc6|rdnssd|traceroute6)=y$' .config; then
   python3 "$GITHUB_WORKSPACE/scripts/prepare-network-tools.py" || exit 1
 fi
 # Reindex local changes without moving the pinned feed revision.

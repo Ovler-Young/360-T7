@@ -145,7 +145,7 @@ jobs:
         ! grep -qx 'CONFIG_PACKAGE_default-settings-chn=y' .config || { echo 'Unexpected Chinese first-boot defaults package' >&2; exit 1; }
         # DUMP=1 feed metadata scans do not expand install recipes. Catch
         # malformed custom package Makefiles before the hours-long world build.
-        for package in ndisc6 wrtbwmon; do
+        for package in ndisc6; do
           status=0
           make -r -s -C "package/$package" TOPDIR="$PWD" -q compile || status=$?
           if test "$status" -gt 1; then
