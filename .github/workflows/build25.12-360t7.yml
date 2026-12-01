@@ -1,5 +1,5 @@
 #
-# 25.12-only experimental workflow; 24.10 builds use their own workflow files.
+# ImmortalWrt 25.12 workflow; 24.10 builds use their own workflow files.
 # https://github.com/P3TERX/Actions-OpenWrt
 #
 # File: .github/workflows/build25.12-360t7.yml
@@ -11,15 +11,10 @@
 # See /LICENSE for more information.
 #
 
-name: Build ImmortalWrt 25.12 360T7 (experimental)
+name: Build ImmortalWrt 25.12 360T7
 
 on:
   workflow_dispatch:
-  # Until merged into the default branch, use a branch-scoped push to test
-  # this independent experimental workflow without invoking the 24.10 job.
-  push:
-    branches:
-      - feat/immortalwrt-25.12-360t7
 permissions:
   contents: read
 env:
@@ -40,7 +35,7 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@main
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
 
@@ -69,7 +64,7 @@ jobs:
 
     - name: Cache OpenWrt dl directory
       continue-on-error: true
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: /workdir/openwrt/dl
         key: openwrt-2512-dl-${{ hashFiles('diy-part1.sh', '2512-diy-part2.sh', '2512-360t7.config') }}
@@ -78,7 +73,7 @@ jobs:
 
     - name: Cache toolchain and ccache
       continue-on-error: true
-      uses: klever1988/cachewrtbuild@main
+      uses: klever1988/cachewrtbuild@b729f807837dbc3455d02fd35192660d9b662121 # main (no tags upstream)
       with:
         ccache: 'true'
         toolchain: 'true'
@@ -252,7 +247,7 @@ jobs:
 
     - name: Upload firmware directory
       continue-on-error: false
-      uses: actions/upload-artifact@main
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: steps.organize.outputs.status == 'success' && !cancelled()
       with:
         name: ImmortalWrt_25.12_firmware${{ env.DEVICE_NAME }}${{ env.FILE_DATE }}

@@ -24,7 +24,8 @@ def step_script(name):
 class FirmwareManifestTests(unittest.TestCase):
     def test_isolated_workflows_and_upload_before_validation(self):
         source = WORKFLOW.read_text()
-        self.assertIn("  push:\n    branches:\n      - feat/immortalwrt-25.12-360t7\n", source)
+        self.assertIn("on:\n  workflow_dispatch:\npermissions:", source)
+        self.assertNotIn("push:", source)
         self.assertNotIn("UPLOAD_RELEASE: true", source)
         self.assertTrue((ROOT / ".github/workflows/build24.10-6.6-360t7.yml").is_file())
         self.assertLess(source.index("    - name: Upload firmware directory"),
