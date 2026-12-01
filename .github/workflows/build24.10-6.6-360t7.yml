@@ -207,6 +207,8 @@ jobs:
       if: steps.tag.outputs.status == 'success'
       with:
         keep_latest: 12
+        # Prune only date-tagged 24.10 releases; 25.12 releases use a different tag prefix.
+        delete_tag_pattern: '^20[0-9]{2}\.'
         delete_tags: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
