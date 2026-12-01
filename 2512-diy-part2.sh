@@ -226,6 +226,63 @@ exit 0
 NLBWMON_EOF
   chmod 0755 files/etc/uci-defaults/99z-nlbwmon-storage
   printf '/etc/nlbwmon/\n' > files/lib/upgrade/keep.d/nlbwmon
+
+  # tailscaled logs one line for every route change in the main table. Run it
+  # through a filter that drops those lines: the apk hook edits the tailscale
+  # init script on first boot and after every package transaction.
+  install -d files/usr/libexec files/etc/apk/commit_hooks.d
+  cat > files/usr/libexec/tailscaled-logfilter <<'TAILSCALE_LOGFILTER_EOF'
+#!/bin/sh
+# Run tailscaled ("$@") with its output sent to syslog as daemon.err, as procd would,
+# minus the network monitor's per-route lines ("monitor: RTM_NEWROUTE: ..." and
+# "monitor: RTM_DELROUTE: ..."). tailscaled prints one for every route change in the
+# main table and has no option to turn them off; all its other lines are kept.
+fifo=/var/run/tailscaled-log.fifo
+rm -f "$fifo"
+mkfifo -m 600 "$fifo" || exec "$@"
+awk '!/ monitor: RTM_(NEW|DEL)ROUTE: / { print; fflush() }' < "$fifo" | logger -t "tailscaled[$$]" -p daemon.err &
+exec "$@" > "$fifo" 2>&1
+TAILSCALE_LOGFILTER_EOF
+  chmod 0755 files/usr/libexec/tailscaled-logfilter
+  cat > files/etc/apk/commit_hooks.d/tailscale-logfilter <<'TAILSCALE_HOOK_EOF'
+#!/bin/sh
+# Keep tailscaled running through the route-line log filter. apk runs this
+# before (pre-commit) and after (post-commit) every package transaction.
+# apk keeps an init script that differs from its package and saves the new
+# one as .apk-new, so the edit is taken out before a transaction and put back
+# afterwards: tailscale upgrades still replace the init script.
+
+init=/etc/init.d/tailscale
+filter=/usr/libexec/tailscaled-logfilter
+[ -f "$init" ] && [ -x "$filter" ] || exit 0
+command='^\([[:space:]]*procd_set_param command\)'
+
+if [ "$1" = pre-commit ]; then
+	sed -i "s|$command $filter /usr/sbin/tailscaled\$|\1 /usr/sbin/tailscaled|" "$init"
+	exit 0
+fi
+[ "$1" = post-commit ] || exit 0
+
+sed -i "s|$command /usr/sbin/tailscaled\$|\1 $filter /usr/sbin/tailscaled|" "$init"
+if ! grep -q "procd_set_param command $filter " "$init"; then
+	logger -t tailscaled-logfilter "$init has no known tailscaled command line; route lines stay in the log"
+	exit 0
+fi
+# A package script may have (re)started tailscaled without the filter.
+service=$(ubus call service list '{"name":"tailscale"}' 2>/dev/null)
+case "$service" in
+*"\"$filter\""*) ;;
+*'"/usr/sbin/tailscaled"'*) "$init" restart ;;
+esac
+exit 0
+TAILSCALE_HOOK_EOF
+  chmod 0755 files/etc/apk/commit_hooks.d/tailscale-logfilter
+  cat > files/etc/uci-defaults/99z-tailscale-logfilter <<'TAILSCALE_DEFAULTS_EOF'
+#!/bin/sh
+/etc/apk/commit_hooks.d/tailscale-logfilter post-commit
+exit 0
+TAILSCALE_DEFAULTS_EOF
+  chmod 0755 files/etc/uci-defaults/99z-tailscale-logfilter
 }
 write_image_overlay
 
@@ -317,6 +374,16 @@ cp -r /tmp/luci-app-tailscale-community/luci-app-tailscale-community package/
 # Use the official source-built core with its matching Go toolchain.
 # Its service supports the same state, port, nftables and logging settings.
 ./scripts/feeds install tailscale
+
+# The files/ overlay's apk hook edits this line in the installed init script.
+check_tailscale_init() {
+  local init=feeds/packages/net/tailscale/files/tailscale.init
+  if [ "$(grep -c '^[[:space:]]*procd_set_param command /usr/sbin/tailscaled$' "$init")" != 1 ]; then
+    echo "Unexpected tailscaled command line in $init" >&2
+    return 1
+  fi
+}
+check_tailscale_init
 
 # Update sing-box in feeds
 pushd feeds/packages
