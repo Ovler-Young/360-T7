@@ -181,6 +181,10 @@ jobs:
         test -s "$rootfs"
         unsquashfs -cat "$rootfs" etc/uci-defaults/99z-default-settings-us | \
           cmp - files/etc/uci-defaults/99z-default-settings-us || { echo 'Missing or modified US first-boot defaults' >&2; exit 1; }
+        for overlay in etc/hotplug.d/net/30-wifi-flowtable etc/uci-defaults/99z-nlbwmon-storage lib/upgrade/keep.d/nlbwmon; do
+          unsquashfs -cat "$rootfs" "$overlay" | cmp - "files/$overlay" || { echo "Missing or modified overlay file: $overlay" >&2; exit 1; }
+        done
+        unsquashfs -lls "$rootfs" etc/hotplug.d/net/30-wifi-flowtable | grep '^-rwxr-xr-x ' > /dev/null || { echo 'Wi-Fi flowtable hotplug script is not executable' >&2; exit 1; }
         if unsquashfs -cat "$rootfs" etc/uci-defaults/99-default-settings-chinese > /dev/null 2>&1; then
           echo 'Unexpected Chinese first-boot script in US firmware' >&2
           exit 1

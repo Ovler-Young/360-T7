@@ -169,6 +169,66 @@ exit 0
 OVERRIDE_EOF
 chmod +x "$OVERRIDE_SCRIPT"
 
+# Generic image fixes in the files/ overlay; the workflow checks them in the rootfs.
+write_image_overlay() {
+  # fw4 does not re-add a Wi-Fi AP to the offload flowtable when it joins the
+  # bridge after the last firewall reload.
+  install -d files/etc/hotplug.d/net
+  cat > files/etc/hotplug.d/net/30-wifi-flowtable <<'WIFI_FLOWTABLE_EOF'
+#!/bin/sh
+# fw4 builds the offload flowtable from the bridge ports present at reload time,
+# and nothing reloads it when a Wi-Fi AP interface joins the bridge later
+# (slow radio start, DFS channel check, "wifi reload"). Wait for the interface
+# to be bridged, then reload the firewall if it is missing from the flowtable.
+
+[ "$ACTION" = add ] || exit 0
+case "$DEVICENAME" in phy*-ap*) ;; *) exit 0 ;; esac
+/etc/init.d/firewall enabled || exit 0
+
+(
+	i=0
+	while [ $i -lt 180 ]; do
+		[ -d "/sys/class/net/$DEVICENAME" ] || exit 0
+		[ -e "/sys/class/net/$DEVICENAME/master" ] && break
+		sleep 1; i=$((i + 1))
+	done
+	[ -e "/sys/class/net/$DEVICENAME/master" ] || exit 0
+	sleep 2
+	nft list flowtable inet fw4 ft 2>/dev/null | grep -q "\"$DEVICENAME\"" && exit 0
+	logger -t firewall "Reloading firewall: $DEVICENAME joined a bridge after the flowtable was built"
+	fw4 -q reload
+) </dev/null >/dev/null 2>&1 &
+WIFI_FLOWTABLE_EOF
+  chmod 0755 files/etc/hotplug.d/net/30-wifi-flowtable
+
+  # nlbwmon keeps its database in RAM and commits it once a day by default, so
+  # traffic totals are lost on reboot and upgrade.
+  install -d files/etc/uci-defaults files/lib/upgrade/keep.d
+  cat > files/etc/uci-defaults/99z-nlbwmon-storage <<'NLBWMON_EOF'
+#!/bin/sh
+# Keep nlbwmon traffic totals across reboots and upgrades: store the database
+# on flash, commit it hourly and count only the LAN network. Only package
+# default values are replaced; settings changed by the user stay as they are.
+
+cfg=nlbwmon.@nlbwmon[0]
+uci -q get "$cfg" > /dev/null || exit 0
+
+[ "$(uci -q get "$cfg.database_directory")" = /var/lib/nlbwmon ] &&
+	uci set "$cfg.database_directory=/etc/nlbwmon"
+[ "$(uci -q get "$cfg.commit_interval")" = 24h ] &&
+	uci set "$cfg.commit_interval=1h"
+if [ "$(uci -q get "$cfg.local_network")" = "192.168.0.0/16 172.16.0.0/12 10.0.0.0/8 lan" ]; then
+	uci delete "$cfg.local_network"
+	uci add_list "$cfg.local_network=lan"
+fi
+uci commit nlbwmon
+exit 0
+NLBWMON_EOF
+  chmod 0755 files/etc/uci-defaults/99z-nlbwmon-storage
+  printf '/etc/nlbwmon/\n' > files/lib/upgrade/keep.d/nlbwmon
+}
+write_image_overlay
+
 # Use the OneNAS LuCI service instead of the feeds LuCI package, whose
 # +adguardhome dependency would select a second, official core. Do this
 # before feeds install refreshes Kconfig with the explicit user selections.
