@@ -1,5 +1,5 @@
 #
-# ImmortalWrt 25.12 workflow; 24.10 builds use their own workflow files.
+# ImmortalWrt 25.12 workflow.
 # https://github.com/P3TERX/Actions-OpenWrt
 #
 # File: .github/workflows/build25.12-360t7.yml
