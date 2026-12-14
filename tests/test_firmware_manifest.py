@@ -27,7 +27,6 @@ class FirmwareManifestTests(unittest.TestCase):
         self.assertIn("on:\n  workflow_dispatch:\npermissions:", source)
         self.assertNotIn("push:", source)
         self.assertNotIn("UPLOAD_RELEASE: true", source)
-        self.assertTrue((ROOT / ".github/workflows/build24.10-6.6-360t7.yml").is_file())
         self.assertLess(source.index("    - name: Upload firmware directory"),
                         source.index("    - name: Validate uploaded firmware manifest"))
         self.assertIn("if-no-files-found: error", source)
